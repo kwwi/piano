@@ -17,7 +17,7 @@ Android-first app that converts three kinds of input into **staff notation
                                         ▼ HTTPS (≤100MB)
         ┌──────────────── Python backend (heavy compute) ───────┐
         │ FastAPI + Celery/Redis                                 │
-        │ ffmpeg 提取 → HT-Demucs 去人声 → Basic Pitch/MT3 → music21 │→ MusicXML
+        │ ffmpeg → MuScriptor / YourMT3 / SheetSage2 / MT3 → MusicXML │
         └───────────────────────────────────────────────────────┘
 ```
 
@@ -27,7 +27,7 @@ Android-first app that converts three kinds of input into **staff notation
 | --- | --- |
 | [`packages/jianpu_core`](packages/jianpu_core) | Pure-Dart engine: DSL parser, editable IR, pitch resolution, MusicXML + MIDI builders, monophonic transcriber. **23 unit tests** (`dart test`). |
 | [`app`](app) | Flutter app: home + three feature screens, Verovio rendering, export, backend client. |
-| [`backend`](backend) | FastAPI + Celery pipeline: ffmpeg → Demucs → Basic Pitch/MT3 → music21. Docker/compose. |
+| [`backend`](backend) | FastAPI + Celery pipeline: ffmpeg → MuScriptor / YourMT3 / SheetSage2 / MT3 → MusicXML. Docker/compose. |
 | [`docs/LICENSES.md`](docs/LICENSES.md) | Component / license notes (mature stacks preferred; GPL allowed when useful). |
 
 ## Data-format convergence

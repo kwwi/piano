@@ -13,6 +13,7 @@ from ..config import (
     MT3_DEVICE,
     MT3_INFER_MODEL,
     MT3_SAMPLE_RATE,
+    YOURMT3_CHECKPOINT,
 )
 from ..logging_zh import get_logger
 
@@ -127,7 +128,26 @@ def _load_audio_mono_16k(audio_path: Path) -> tuple:
     return audio, int(sr)
 
 
-def _get_model():
+def _checkpoint_for(model_name: str) -> str | None:
+    """Pick a local checkpoint only when it belongs to ``model_name``.
+
+    ``MT3_CHECKPOINT`` is tied to ``MT3_INFER_MODEL``. A page selection of
+    YourMT3 must not reuse an MT3 checkpoint path, and vice versa.
+    """
+    configured = (MT3_INFER_MODEL or "mt3_pytorch").strip()
+    if model_name == "yourmt3":
+        explicit = (YOURMT3_CHECKPOINT or "").strip()
+        if explicit:
+            return explicit
+        if configured == "yourmt3":
+            return (MT3_CHECKPOINT or "").strip() or None
+        return None
+    if model_name == configured:
+        return (MT3_CHECKPOINT or "").strip() or None
+    return None
+
+
+def _get_model(variant: str | None = None):
     try:
         from mt3_infer import load_model
     except Exception as exc:
@@ -139,9 +159,9 @@ def _get_model():
 
     _ensure_transformers_compat()
 
-    model_name = (MT3_INFER_MODEL or "mt3_pytorch").strip()
+    model_name = (variant or MT3_INFER_MODEL or "mt3_pytorch").strip()
     device = (MT3_DEVICE or "auto").strip()
-    checkpoint = (MT3_CHECKPOINT or "").strip() or None
+    checkpoint = _checkpoint_for(model_name)
     key = (model_name, device, checkpoint)
     if key not in _model_cache:
         log.info(
@@ -160,8 +180,12 @@ def _get_model():
     return _model_cache[key]
 
 
-def run_mt3(audio_path: Path, out_midi: Path) -> Path:
-    """Transcribe ``audio_path`` with mt3-infer and write a Standard MIDI File."""
+def run_mt3(audio_path: Path, out_midi: Path, variant: str | None = None) -> Path:
+    """Transcribe ``audio_path`` with mt3-infer and write a Standard MIDI File.
+
+    ``variant`` overrides ``MT3_INFER_MODEL`` (used when the client selects
+    ``yourmt3`` explicitly).
+    """
     audio_path = Path(audio_path)
     out_midi = Path(out_midi)
     out_midi.parent.mkdir(parents=True, exist_ok=True)
@@ -170,7 +194,7 @@ def run_mt3(audio_path: Path, out_midi: Path) -> Path:
         raise Mt3NotProvisioned(f"audio not found: {audio_path}")
 
     audio, sr = _load_audio_mono_16k(audio_path)
-    model = _get_model()
+    model = _get_model(variant)
     try:
         midi = model.transcribe(audio, sr=sr)
     except Exception as exc:
@@ -188,7 +212,8 @@ def run_mt3(audio_path: Path, out_midi: Path) -> Path:
     if not out_midi.is_file() or out_midi.stat().st_size == 0:
         raise Mt3NotProvisioned("MT3 did not write a MIDI file")
     log.info(
-        "MT3 完成：%s → %s（%.1f KB）",
+        "%s 完成：%s → %s（%.1f KB）",
+        (variant or MT3_INFER_MODEL or "mt3").strip(),
         audio_path.name,
         out_midi.name,
         out_midi.stat().st_size / 1024,

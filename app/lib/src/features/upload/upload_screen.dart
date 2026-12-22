@@ -54,6 +54,26 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
 
   static const int _maxBytes = ApiClient.maxUploadBytes;
 
+  /// Models that transcribe the full mix and already window long audio.
+  bool get _usesFullMix => _model == 'muscriptor' || _model == 'sheetsage2';
+
+  String get _modelHint {
+    switch (_model) {
+      case 'muscriptor':
+        return '完整混音 → 多轨 MIDI；下方勾选音轨后导出/试听';
+      case 'yourmt3':
+        return '完整混音 → 多乐器 MIDI（含人声）；首次会下载 YourMT3 权重';
+      case 'sheetsage2':
+        return '整曲 → 主旋律与和弦 MIDI；需先安装 SheetSage2 独立环境';
+      case 'mt3':
+        return '多轨 MIDI；长音频可打开分段转录';
+      case 'crepe':
+        return '先分离人声，再提取主旋律';
+      default:
+        return '轻量多声部转录';
+    }
+  }
+
   bool get _selectionDirty {
     if (_tracks.isEmpty) return false;
     if (_arrangePiano != _appliedArrangePiano) return true;
@@ -148,11 +168,9 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
         bytes: bytes,
         filename: file.name,
         removeVocals: false,
-        extractMelody: _model == 'muscriptor' ? false : _extractMelody,
+        extractMelody: _usesFullMix ? false : _extractMelody,
         model: _model,
-        splitAudio: _model == 'muscriptor' || _model == 'crepe'
-            ? false
-            : _splitAudio,
+        splitAudio: _usesFullMix || _model == 'crepe' ? false : _splitAudio,
         splitSeconds: _splitSeconds,
         arrangement: 'full',
         scoreMode: _scoreMode.wire,
@@ -170,9 +188,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
       if (status.isError) {
         final detail = (status.error ?? '').trim();
         setState(() {
-          _error = detail.contains('MuScriptor')
-              ? (detail.isEmpty ? 'MuScriptor 暂时不可用' : detail)
-              : '处理失败: ${detail.isEmpty ? '未知错误' : detail}';
+          _error = detail.isEmpty ? '处理失败: 未知错误' : detail;
         });
       } else {
         List<MidiTrackInfo> tracks = const [];
@@ -470,7 +486,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
       ),
       body: Column(
         children: [
-          if (_model != 'muscriptor')
+          if (!_usesFullMix)
             SwitchListTile(
               title: const Text('只提取主旋律（人声）'),
               subtitle: const Text('Demucs 分离人声后转录；关闭则转完整混音'),
@@ -478,7 +494,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
               onChanged:
                   _busy ? null : (v) => setState(() => _extractMelody = v),
             ),
-          if (_model != 'muscriptor' && _model != 'crepe') ...[
+          if (!_usesFullMix && _model != 'crepe') ...[
             SwitchListTile(
               title: const Text('分段转录'),
               subtitle: Text(
@@ -509,20 +525,27 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
           ],
           ListTile(
             title: const Text('转录模型'),
-            subtitle: _model == 'muscriptor'
-                ? const Text('完整混音 → 多轨 MIDI；下方勾选音轨后导出/试听')
-                : null,
-            trailing: DropdownButton<String>(
+            subtitle: Text(_modelHint),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: DropdownButton<String>(
+              isExpanded: true,
               value: _model,
               items: const [
                 DropdownMenuItem(
                     value: 'muscriptor',
-                    child: Text('MuScriptor (多乐器混音)')),
-                DropdownMenuItem(value: 'mt3', child: Text('MT3 (多轨)')),
+                    child: Text('MuScriptor（多乐器混音）')),
                 DropdownMenuItem(
-                    value: 'crepe', child: Text('CREPE (人声主旋律)')),
+                    value: 'yourmt3', child: Text('YourMT3（多乐器）')),
                 DropdownMenuItem(
-                    value: 'basic_pitch', child: Text('Basic Pitch (轻量)')),
+                    value: 'sheetsage2',
+                    child: Text('SheetSage2（主旋律与和弦）')),
+                DropdownMenuItem(value: 'mt3', child: Text('MT3（多轨）')),
+                DropdownMenuItem(
+                    value: 'crepe', child: Text('CREPE（人声主旋律）')),
+                DropdownMenuItem(
+                    value: 'basic_pitch', child: Text('Basic Pitch（轻量）')),
               ],
               onChanged: _busy
                   ? null

@@ -3,12 +3,13 @@
 FastAPI service that turns an uploaded audio or video file into MusicXML:
 
 ```
-upload → ffmpeg extract → MuScriptor (default) / MT3 / Basic Pitch / CREPE → MIDI
+upload → ffmpeg extract → MuScriptor (default) / YourMT3 / SheetSage2 / MT3 / Basic Pitch / CREPE → MIDI
        → MIDI2ScoreTransformer (pitched) / music21 rules (drums) → MusicXML
 ```
 
 MuScriptor is the default multi-instrument engine for **full mixes** (Demucs is
-skipped for that model). The client (Flutter) renders MusicXML with Verovio.
+skipped for MuScriptor and SheetSage2). The client (Flutter) renders MusicXML
+with Verovio. The upload page can switch the extraction model.
 
 ## Layout
 
@@ -17,9 +18,11 @@ skipped for that model). The client (Flutter) renders MusicXML with Verovio.
 | `app/main.py` | FastAPI endpoints (`/jobs`, `/jobs/{id}`, `/jobs/{id}/musicxml`) |
 | `app/pipeline/extract.py` | ffmpeg audio extraction / normalisation |
 | `app/pipeline/separate.py` | HT-Demucs vocal removal (two-stem `no_vocals`) |
-| `app/pipeline/transcribe.py` | MuScriptor (default) / MT3 / Basic Pitch / CREPE → MIDI |
+| `app/pipeline/transcribe.py` | MuScriptor (default) / YourMT3 / SheetSage2 / MT3 / Basic Pitch / CREPE → MIDI |
 | `app/pipeline/muscriptor_runner.py` | MuScriptor load + multi-track MIDI write |
 | `app/pipeline/mt3_runner.py` | mt3-infer load + 16 kHz resample + MIDI write |
+| `app/pipeline/sheetsage_runner.py` | SheetSage2 client (separate venv) |
+| `sheetsage_worker/` | SheetSage2 inference script + `setup_sheetsage.sh` |
 | `app/pipeline/score_m2s/` | MIDI2ScoreTransformer worker client + score_mode 分发 + MusicXML 合并 |
 | `app/pipeline/to_musicxml.py` | music21 规则 MIDI → MusicXML（鼓轨 / 非 M2S 轨） |
 | `m2s_worker/` | M2S 常驻 worker（独立 Python 3.11 venv）+ `setup_m2s.sh` |
@@ -32,7 +35,7 @@ skipped for that model). The client (Flutter) renders MusicXML with Verovio.
 
 ## Endpoints
 
-- `POST /jobs` — multipart `file` + form `remove_vocals` (bool), `extract_melody` (bool), `model` (`muscriptor` default \| `mt3` \| `basic_pitch` \| `crepe`), optional `split_audio` / `split_seconds` / `score_mode`. Always keeps **multi-track MIDI**; clients select tracks for MusicXML/MIDI export and in-app audition. Enforces the **100 MB** upload ceiling (HTTP 413 if exceeded). Returns `{job_id, status}`.
+- `POST /jobs` — multipart `file` + form `remove_vocals` (bool), `extract_melody` (bool), `model` (`muscriptor` default \| `yourmt3` \| `sheetsage2` \| `mt3` \| `basic_pitch` \| `crepe`), optional `split_audio` / `split_seconds` / `score_mode`. Always keeps **multi-track MIDI**; clients select tracks for MusicXML/MIDI export and in-app audition. Enforces the **100 MB** upload ceiling (HTTP 413 if exceeded). Returns `{job_id, status}`.
 - `GET /jobs/{id}` — `{job_id, status, progress, stage, error}`.
 - `GET /jobs/{id}/midi` — MIDI for selection tokens (`tracks=0,m0,c1`: source / melody / chords); omit for full multi-track. Add `arrange=piano` for playable piano reduction (`piano_style=pop|ballad|drive`, `piano_chords=auto|off`).
 - `GET /jobs/{id}/midi/raw` — always full multi-track `transcription_raw.mid`.
@@ -107,6 +110,25 @@ Score generation mode (`score_mode`, UI「谱面生成」):
 (ids renumbered, short parts padded with empty measures); meters are inferred
 per track and are not force-aligned.
 
+**YourMT3** (`model=yourmt3`) uses the same `mt3-infer` install and always loads
+the `yourmt3` checkpoint, independent of `MT3_INFER_MODEL`. First use downloads
+about 536 MB. A missing checkpoint or inference error is returned to the client
+as `YourMT3 暂时不可用` (no Basic Pitch fallback). Optional local weights:
+`YOURMT3_CHECKPOINT`.
+
+**SheetSage2** (`model=sheetsage2`) writes a lead-sheet MIDI (melody + chords)
+from the full mix. It needs its own Python 3.10/3.11 venv because it pins
+`transformers==4.45.2`, which conflicts with mt3-infer:
+
+```bash
+bash sheetsage_worker/setup_sheetsage.sh
+# SHEETSAGE_PYTHON defaults to backend/.sheetsage/venv/bin/python
+```
+
+Weights are CC BY-NC 4.0 and download on the first transcription. Demucs and
+external「分段转录」are skipped. If the venv is missing, the job fails with
+`SheetSage2 暂时不可用`.
+
 MT3 remains available via **mt3-infer** (`model=mt3`: `mt3_pytorch` / `mr_mt3` /
 `yourmt3`). Configure with:
 
@@ -140,7 +162,9 @@ docker compose up --build
 
 `api` serves HTTP; `worker` (built with `INSTALL_ML=true`) runs the heavy models;
 `redis` is the broker/result backend. Both images install MIDI2ScoreTransformer
-under `/opt/m2s` (build arg `INSTALL_M2S=true`, default).
+under `/opt/m2s` (build arg `INSTALL_M2S=true`, default). The image does not
+install the SheetSage2 venv; `model=sheetsage2` needs
+`sheetsage_worker/setup_sheetsage.sh` on the machine that runs transcription.
 
 ## Tests
 

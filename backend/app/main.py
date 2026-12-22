@@ -46,17 +46,19 @@ def _on_startup() -> None:
         basic_pitch_available,
         crepe_available,
         mt3_available,
+        sheetsage_available,
     )
 
     from .pipeline.score_m2s.client import config_problems
 
     log.info(
-        "后端已启动（OpenCV=%s, jianpu-ly=%s, mt3-infer=%s, basic_pitch=%s, crepe=%s）",
+        "后端已启动（OpenCV=%s, jianpu-ly=%s, mt3-infer=%s, basic_pitch=%s, crepe=%s, sheetsage2=%s）",
         opencv_available(),
         jianpu_ly_available(),
         mt3_available(),
         basic_pitch_available(),
         crepe_available(),
+        sheetsage_available(),
     )
     m2s_problems = config_problems()
     if m2s_problems:
@@ -90,6 +92,7 @@ def health() -> dict:
         basic_pitch_available,
         crepe_available,
         mt3_available,
+        sheetsage_available,
     )
 
     return {
@@ -101,6 +104,8 @@ def health() -> dict:
         "mt3_infer": mt3_available(),
         "mt3_infer_model": MT3_INFER_MODEL,
         "mt3_device": MT3_DEVICE,
+        "yourmt3": mt3_available(),
+        "sheetsage2": sheetsage_available(),
         "basic_pitch": basic_pitch_available(),
         "crepe": crepe_available(),
         "piano_arranger_backend": PIANO_ARRANGER_BACKEND,

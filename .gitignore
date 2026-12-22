@@ -50,3 +50,9 @@ app/assets/fonts/
 
 # MIDI2ScoreTransformer venv / checkout / checkpoint (m2s_worker/setup_m2s.sh)
 backend/.m2s/
+
+# SheetSage2 venv (sheetsage_worker/setup_sheetsage.sh)
+backend/.sheetsage/
+
+# mt3-infer checkpoint cache (YourMT3 / MT3 first-run download)
+backend/.mt3_checkpoints/

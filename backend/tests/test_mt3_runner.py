@@ -34,7 +34,7 @@ def test_run_mt3_writes_midi(tmp_path, monkeypatch):
 
     sf.write(str(wav), np.zeros(11025, dtype=np.float32), 44100)
 
-    monkeypatch.setattr(mt3_runner, "_get_model", lambda: _FakeModel())
+    monkeypatch.setattr(mt3_runner, "_get_model", lambda variant=None: _FakeModel())
     mt3_runner._model_cache.clear()
 
     out = tmp_path / "out.mid"
@@ -50,7 +50,7 @@ def test_run_mt3_model_failure(monkeypatch, tmp_path):
     wav = tmp_path / "tone.wav"
     sf.write(str(wav), np.zeros(1600, dtype=np.float32), 16000)
 
-    def _boom():
+    def _boom(variant=None):
         raise mt3_runner.Mt3NotProvisioned("mt3-infer is not installed")
 
     monkeypatch.setattr(mt3_runner, "_get_model", _boom)
