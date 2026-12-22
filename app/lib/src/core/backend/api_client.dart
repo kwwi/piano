@@ -375,9 +375,18 @@ String _httpError(String prefix, int status, String body) {
 }
 
 /// Default backend endpoint.
-/// - Web / desktop → localhost
+/// - Web / desktop → localhost, unless the page is served with the API proxy
 /// - Android emulator → 10.0.2.2 (host loopback)
+///
+/// A forwarded preview loads the page from the viewer's browser, so
+/// `http://127.0.0.1:8000` is the viewer's machine and the upload fails with
+/// "Failed to fetch". Build with `--dart-define=BACKEND_SAME_ORIGIN=true` and
+/// serve the page through `tool/serve_web_proxy.py`, which forwards `/jobs`
+/// and `/omr` to the backend on the same origin.
+const bool _backendSameOrigin = bool.fromEnvironment('BACKEND_SAME_ORIGIN');
+
 final backendBaseUrlProvider = Provider<String>((ref) {
+  if (kIsWeb && _backendSameOrigin) return Uri.base.origin;
   if (kIsWeb) return 'http://127.0.0.1:8000';
   switch (defaultTargetPlatform) {
     case TargetPlatform.android:
