@@ -94,6 +94,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(payload)
 
+    def end_headers(self) -> None:
+        # The upload page is opened through a forwarded preview. A cached
+        # main.dart.js keeps posting to 127.0.0.1:8000 and the browser reports
+        # ERR_CONNECTION_REFUSED.
+        self.send_header("Cache-Control", "no-store, max-age=0")
+        super().end_headers()
+
     def log_message(self, fmt: str, *args) -> None:
         super().log_message(fmt, *args)
 
