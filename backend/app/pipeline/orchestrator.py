@@ -66,7 +66,11 @@ def run_pipeline(
             "忽略编配选项 %r：仅输出模型多轨 MIDI（由客户端选轨）",
             arrangement,
         )
-    use_external_split = bool(split_audio) and model not in {"crepe", "muscriptor"}
+    use_external_split = bool(split_audio) and model not in {
+        "crepe",
+        "muscriptor",
+        "sheetsage2",
+    }
     input_path = Path(input_path)
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
@@ -92,10 +96,12 @@ def run_pipeline(
             log.warning("CREPE 忽略 remove_vocals，改用人声干声")
     to_transcribe = wav
     need_separate = False
-    if model == "muscriptor":
+    if model in {"muscriptor", "sheetsage2"}:
         if extract_vocals_melody or remove_vocals_first:
+            label = "MuScriptor" if model == "muscriptor" else "SheetSage2"
             log.info(
-                "② MuScriptor 使用完整混音（跳过 Demucs；多乐器转录不需要先分轨）"
+                "② %s 使用完整混音（跳过 Demucs；该模型按整曲转录）",
+                label,
             )
         cb("separate", 0.45)
     else:

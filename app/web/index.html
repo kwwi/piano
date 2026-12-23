@@ -31,6 +31,30 @@
 
   <title>jianpu_staff</title>
   <link rel="manifest" href="manifest.json">
+  <script>
+    // Drop a previously cached Flutter build. An old main.dart.js still posts
+    // uploads to http://127.0.0.1:8000, which a forwarded page cannot reach.
+    (function () {
+      var url = new URL(window.location.href);
+      if (url.searchParams.get('fresh') === '1') return;
+      var jobs = [];
+      if (navigator.serviceWorker) {
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+          return Promise.all(regs.map(function (reg) { return reg.unregister(); }));
+        }));
+      }
+      if (window.caches) {
+        jobs.push(caches.keys().then(function (keys) {
+          return Promise.all(keys.map(function (key) { return caches.delete(key); }));
+        }));
+      }
+      if (!jobs.length) return;
+      Promise.all(jobs).then(function () {
+        url.searchParams.set('fresh', '1');
+        window.location.replace(url.toString());
+      });
+    })();
+  </script>
 </head>
 <body>
   <!--

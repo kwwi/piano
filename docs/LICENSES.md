@@ -28,6 +28,8 @@
 | **MIDI2ScoreTransformer**（必需） | 演奏 MIDI→记谱 token→MusicXML | **仓库无 LICENSE**（默认保留所有权利） | 独立 py3.11 venv（`m2s_worker/`）；权重 Release v0.0.1 `MIDI2ScoreTF.ckpt`；对外分发前须取得作者授权 |
 | music21 魔改分支 `TimFelixBeyer/music21@0ed70bb` | M2S 解码 / 写 MusicXML | BSD-3（上游） | 仅装在 M2S venv，主后端仍用官方 music21 |
 | mt3-infer（MT3 PyTorch 族） | 音频→多乐器 MIDI | MIT（工具包）；权重各仓库自有许可 | 首次自动下载 checkpoint |
+| **YourMT3**（`model=yourmt3`） | 音频→多乐器 MIDI，含人声 | 经 mt3-infer 调用；权重许可见上游 | 页面可选；约 536 MB |
+| **SheetSage2**（`model=sheetsage2`） | 音频→主旋律与和弦 lead sheet / MIDI | 权重 **CC BY-NC 4.0** | 独立 py3.11 venv（`sheetsage_worker/`）；非商用权重 |
 | **librosa** | 节拍估计 + MIDI 网格量化 | ISC | |
 | **aubio**（可选） | GPL 节拍跟踪备选 | **GPL-3.0** | 已接线，安装即用 |
 | pretty_midi / music21 | MIDI 主旋律 skyline、MusicXML | MIT / BSD | |
@@ -44,7 +46,8 @@
 
 客户端勾选音轨后导出 / 试听（试听在 App 内用 MIDI 合成）。谱面生成方式可选
 逐轨（`per_track`）/ 仅钢琴（`piano_only`）/ 合并缩谱（`reduce_all`）。  
-备选：`model=mt3` / `basic_pitch`；人声可用 `model=crepe`。
+备选：`model=yourmt3` / `sheetsage2` / `mt3` / `basic_pitch`；人声可用 `model=crepe`。
+SheetSage2 输出的是主旋律加和弦，不是完整多乐器分轨。
 
 ## 历史「规避列表」（已解除硬限制）
 

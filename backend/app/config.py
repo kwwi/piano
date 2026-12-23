@@ -48,6 +48,8 @@ CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", CELERY_BROKER_URL or 
 
 # Default transcription model:
 #   muscriptor   — multi-instrument full-mix (Kyutai×Mirelo; recommended)
+#   yourmt3      — YourMT3 via mt3-infer (multi-instrument, including vocals)
+#   sheetsage2   — SheetSage2 lead sheet (melody + chords) → MIDI
 #   mt3          — mt3-infer PyTorch ports
 #   basic_pitch  — light polyphonic
 #   crepe        — monophonic F0 (vocals)
@@ -102,8 +104,21 @@ MT3_INFER_MODEL = os.getenv("MT3_INFER_MODEL", "mt3_pytorch")
 # Device: auto | cpu | cuda
 MT3_DEVICE = os.getenv("MT3_DEVICE", "auto")
 # Optional local checkpoint override; empty → auto-download into package cache.
+# Applied only when the requested mt3-infer variant matches MT3_INFER_MODEL.
 MT3_CHECKPOINT = os.getenv("MT3_CHECKPOINT", "").strip()
+# Optional YourMT3 checkpoint; empty → mt3-infer auto-download (~536 MB).
+YOURMT3_CHECKPOINT = os.getenv("YOURMT3_CHECKPOINT", "").strip()
 MT3_SAMPLE_RATE = int(os.getenv("MT3_SAMPLE_RATE", "16000"))
+
+# SheetSage2 (model=sheetsage2). Own Python 3.11 venv: its transformers pin
+# conflicts with mt3-infer. See sheetsage_worker/setup_sheetsage.sh.
+_SHEETSAGE_HOME = _BACKEND_ROOT / ".sheetsage"
+SHEETSAGE_PYTHON = os.getenv(
+    "SHEETSAGE_PYTHON", str(_SHEETSAGE_HOME / "venv" / "bin" / "python")
+).strip()
+SHEETSAGE_MODEL = os.getenv("SHEETSAGE_MODEL", "m-a-p/SheetSage2").strip()
+SHEETSAGE_DEVICE = os.getenv("SHEETSAGE_DEVICE", "auto").strip().lower()
+SHEETSAGE_TIMEOUT = float(os.getenv("SHEETSAGE_TIMEOUT", "900"))
 
 # Split long audio into chunks before transcription (helps MT3 on long mixes).
 SPLIT_AUDIO_DEFAULT = os.getenv("SPLIT_AUDIO_DEFAULT", "false").lower() in {

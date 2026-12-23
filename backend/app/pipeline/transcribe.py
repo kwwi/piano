@@ -2,6 +2,8 @@
 
 Engines:
   - **muscriptor** — multi-instrument full-mix via MuScriptor (default)
+  - **yourmt3** — YourMT3 via ``mt3-infer`` (multi-instrument, vocals included)
+  - **sheetsage2** — SheetSage2 lead sheet (melody + chords) → MIDI
   - **mt3** — multi-instrument via ``mt3-infer``
   - **basic_pitch** — Spotify Basic Pitch (light / polyphonic)
   - **crepe** — torchcrepe monophonic F0 (best on Demucs vocals)
@@ -19,7 +21,7 @@ log = get_logger("piano.transcribe")
 ChunkProgressCB = Callable[[int, int], None]
 
 # Engines that already segment internally (or must see the whole stem once).
-_NO_EXTERNAL_SPLIT = frozenset({"crepe", "muscriptor"})
+_NO_EXTERNAL_SPLIT = frozenset({"crepe", "muscriptor", "sheetsage2"})
 
 
 class TranscriptionError(RuntimeError):
@@ -56,6 +58,15 @@ def crepe_available() -> bool:
 def muscriptor_available() -> bool:
     try:
         from .muscriptor_runner import muscriptor_available as _ok
+
+        return _ok()
+    except Exception:
+        return False
+
+
+def sheetsage_available() -> bool:
+    try:
+        from .sheetsage_runner import sheetsage_available as _ok
 
         return _ok()
     except Exception:
@@ -123,6 +134,20 @@ def _transcribe_one(audio_path: Path, out_midi: Path, model: str) -> Path:
                 raise
             log.warning("MT3 不可用，回退 Basic Pitch：%s", exc)
             return _transcribe_basic_pitch(audio_path, out_midi)
+
+    if model == "yourmt3":
+        try:
+            return _transcribe_yourmt3(audio_path, out_midi)
+        except Exception as exc:
+            log.error("YourMT3 不可用：%s", exc)
+            raise TranscriptionError("YourMT3 暂时不可用") from exc
+
+    if model == "sheetsage2":
+        try:
+            return _transcribe_sheetsage(audio_path, out_midi)
+        except Exception as exc:
+            log.error("SheetSage2 不可用：%s", exc)
+            raise TranscriptionError("SheetSage2 暂时不可用") from exc
 
     if model == "basic_pitch":
         return _transcribe_basic_pitch(audio_path, out_midi)
@@ -225,6 +250,20 @@ def _transcribe_mt3(audio_path: Path, out_midi: Path) -> Path:
     from .mt3_runner import run_mt3
 
     return run_mt3(audio_path, out_midi)
+
+
+def _transcribe_yourmt3(audio_path: Path, out_midi: Path) -> Path:
+    """YourMT3 multi-instrument transcription via mt3-infer."""
+    from .mt3_runner import run_mt3
+
+    return run_mt3(audio_path, out_midi, variant="yourmt3")
+
+
+def _transcribe_sheetsage(audio_path: Path, out_midi: Path) -> Path:
+    """Lead-sheet transcription via SheetSage2."""
+    from .sheetsage_runner import run_sheetsage
+
+    return run_sheetsage(audio_path, out_midi)
 
 
 def _transcribe_crepe(audio_path: Path, out_midi: Path) -> Path:
